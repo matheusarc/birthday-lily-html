@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lírio — Flor Única</title>
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            overflow: hidden;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(circle at 50% 38%, #17352f 0%, #0a1c1b 44%, #030708 100%);
+            color: #f4e8d5;
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Grão fino sobre toda a cena */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+            opacity: 0.035;
+            mix-blend-mode: soft-light;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+            background-size: 180px 180px;
+        }
+
+        /* Vinheta suave */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 42%, transparent 0%, transparent 46%, rgba(0, 0, 0, 0.34) 76%, rgba(0, 0, 0, 0.74) 100%);
+        }
+
+        #scene {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #scene.is-dragging {
+            cursor: grabbing;
+        }
+
+        .caption {
+            position: fixed;
+            left: clamp(20px, 4vw, 54px);
+            bottom: clamp(20px, 4vw, 42px);
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            opacity: 0;
+            animation: fade-up 1.4s 0.45s ease forwards;
+        }
+
+        .caption__rule {
+            width: 54px;
+            height: 1px;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, rgba(231, 201, 140, 0.75), transparent);
+        }
+
+        .caption__title {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(25px, 2.4vw, 35px);
+            font-weight: 400;
+            letter-spacing: 0.035em;
+            color: #f1e2c8;
+            text-shadow: 0 0 32px rgba(245, 220, 170, 0.2);
+        }
+
+        .caption__sub {
+            font-size: 9px;
+            letter-spacing: 0.38em;
+            text-transform: uppercase;
+            color: rgba(243, 231, 210, 0.45);
+        }
+
+        .controls {
+            position: fixed;
+            right: clamp(20px, 4vw, 54px);
+            bottom: clamp(20px, 4vw, 42px);
+            z-index: 5;
+            opacity: 0;
+            animation: fade-up 1.4s 0.7s ease forwards;
+        }
+
+        button {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 17px;
+            border: 1px solid rgba(243, 222, 185, 0.28);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.045);
+            color: rgba(247, 235, 214, 0.9);
+            font: inherit;
+            font-size: 10px;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: background 0.3s, border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(243, 222, 185, 0.6);
+            box-shadow: 0 0 26px rgba(235, 196, 130, 0.16);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button svg {
+            width: 13px;
+            height: 13px;
+            overflow: visible;
+        }
+
+        @keyframes fade-up {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes halo-breathe {
+            from {
+                opacity: 0.55;
+                transform: scale(0.94);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1.05);
+            }
+        }
+
+        @keyframes mote-float {
+
+            0%,
+            100% {
+                opacity: 0.06;
+                transform: translateY(4px) scale(0.85);
+            }
+
+            50% {
+                opacity: var(--op, 0.6);
+                transform: translateY(-12px) scale(1.05);
+            }
+        }
+
+        @keyframes dew-shimmer {
+            from {
+                opacity: 0.55;
+            }
+
+            to {
+                opacity: 0.95;
+            }
+        }
+
+        .halo {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: halo-breathe 9s ease-in-out infinite alternate;
+        }
+
+        .mote,
+        .bokeh {
+            fill: #f4dcae;
+            opacity: 0.15;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: mote-float var(--dur, 8s) ease-in-out var(--delay, 0s) infinite;
+        }
+
+        .bokeh {
+            fill: #ffd9a8;
+            filter: blur(1.2px);
+        }
+
+        .dew {
+            animation: dew-shimmer 5.5s ease-in-out infinite alternate;
+        }
+
+        .stem-main,
+        .stem-highlight {
+            stroke-dasharray: 1;
+            stroke-dashoffset: 1;
+        }
+
+        .birthday {
+            opacity: 0;
+            animation: birthday-in 2.2s 0.8s ease forwards;
+        }
+
+        .birthday__kicker {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 20px;
+            letter-spacing: 0.22em;
+            fill: rgba(243, 222, 185, 0.6);
+        }
+
+        .birthday__name {
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-size: 58px;
+            letter-spacing: 0.02em;
+            fill: rgba(255, 240, 218, 0.85);
+            filter: drop-shadow(0 0 20px rgba(255, 220, 170, 0.18));
+        }
+
+        .birthday__line {
+            fill: none;
+            stroke: rgba(231, 201, 140, 0.35);
+            stroke-width: 0.8;
+        }
+
+        .heart {
+            fill: #f6c6d7;
+            opacity: 0;
+            transform-box: fill-box;
+            transform-origin: center;
+            filter: drop-shadow(0 0 5px rgba(255, 190, 210, 0.22));
+            animation: heart-rise var(--dur, 8s) ease-in-out var(--delay, 0s) infinite;
+        }
+
+        .heart--gold {
+            fill: #f3d59b;
+        }
+
+        .heart--white {
+            fill: #fff1f3;
+        }
+
+        @keyframes birthday-in {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes heart-rise {
+            0% {
+                opacity: 0;
+                transform: translate(0, 18px) scale(0.45) rotate(-7deg);
+            }
+
+            14% {
+                opacity: var(--op, 0.65);
+            }
+
+            72% {
+                opacity: var(--op, 0.65);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(var(--drift, 10px), -95px) scale(1) rotate(7deg);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .mote,
+            .bokeh,
+            .halo,
+            .dew {
+                animation: none !important;
+            }
+
+            .caption,
+            .controls,
+            .birthday {
+                opacity: 1 !important;
+                animation: none !important;
+                transform: none !important;
+            }
+
+            .heart {
+                opacity: 0.45 !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <svg id="scene" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" role="img"
+        aria-labelledby="flowerTitle flowerDesc">
+        <title id="flowerTitle">Lily</title>
+        <desc id="flowerDesc">Ilustração vetorial de um único lírio, com pétalas delicadas, estames dourados, caule e folhas, animado ao desabrochar.</desc>
+
+        <defs>
+            <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#ffe6bd" stop-opacity="0.24" />
+                <stop offset="0.45" stop-color="#f4bfd1" stop-opacity="0.1" />
+                <stop offset="1" stop-color="#f4bfd1" stop-opacity="0" />
+            </radialGradient>
+
+            <linearGradient id="stemGrad" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stop-color="#264d36" />
+                <stop offset="0.55" stop-color="#5b8a57" />
+                <stop offset="1" stop-color="#a4c883" />
+            </linearGradient>
+
+            <linearGradient id="stemLight" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stop-color="#b9d09c" stop-opacity="0.15" />
+                <stop offset="0.6" stop-color="#d8e7bb" stop-opacity="0.6" />
+                <stop offset="1" stop-color="#f0f8d8" stop-opacity="0.8" />
+            </linearGradient>
+
+            <linearGradient id="leafGrad" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3d6b48" />
+                <stop offset="0.6" stop-color="#5f8c5c" />
+                <stop offset="1" stop-color="#8cb273" />
+            </linearGradient>
+
+            <linearGradient id="leafGrad2" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#365f43" />
+                <stop offset="0.55" stop-color="#5a8658" />
+                <stop offset="1" stop-color="#87ad70" />
+            </linearGradient>
+
+            <linearGradient id="petalBack" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stop-color="#b64d73" />
+                <stop offset="0.22" stop-color="#e79ab6" />
+                <stop offset="0.58" stop-color="#fbe6ec" />
+                <stop offset="1" stop-color="#fffaf6" />
+            </linearGradient>
+
+            <linearGradient id="petalFront" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stop-color="#c46486" />
+                <stop offset="0.2" stop-color="#efaec4" />
+                <stop offset="0.55" stop-color="#fceff3" />
+                <stop offset="1" stop-color="#fffdfa" />
+            </linearGradient>
+
+            <radialGradient id="petalThroat" cx="50%" cy="92%" r="58%">
+                <stop offset="0" stop-color="#b03663" stop-opacity="0.55" />
+                <stop offset="0.55" stop-color="#cf6f92" stop-opacity="0.18" />
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+            </radialGradient>
+
+            <linearGradient id="filamentGrad" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stop-color="#b9d59a" />
+                <stop offset="0.55" stop-color="#e6d9a2" />
+                <stop offset="1" stop-color="#f2d695" />
+            </linearGradient>
+
+            <radialGradient id="dewGrad" cx="38%" cy="32%" r="65%">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.95" />
+                <stop offset="0.35" stop-color="#eef7ff" stop-opacity="0.45" />
+                <stop offset="1" stop-color="#cfe6f0" stop-opacity="0.05" />
+            </radialGradient>
+
+            <path id="petalShape"
+                d="M 0 2 C -18 -24 -42 -62 -48 -110 C -54 -155 -28 -198 0 -222 C 28 -198 54 -155 48 -110 C 42 -62 18 -24 0 2 Z" />
+
+            <g id="petalVeins" fill="none" stroke="#a64667" stroke-width="0.9" stroke-linecap="round" opacity="0.4">
+                <path d="M 0 -18 C -2 -68 2 -138 0 -206" />
+                <path d="M -1 -48 C -14 -64 -25 -80 -32 -98" />
+                <path d="M 1 -48 C 14 -64 25 -80 32 -98" />
+                <path d="M -1 -86 C -13 -102 -22 -118 -27 -136" />
+                <path d="M 1 -86 C 13 -102 22 -118 27 -136" />
+                <path d="M 0 -126 C -8 -142 -13 -156 -16 -172" />
+                <path d="M 0 -126 C 8 -142 13 -156 16 -172" />
+                <path d="M -2 -22 C -8 -31 -13 -39 -16 -48" />
+                <path d="M 2 -22 C 8 -31 13 -39 16 -48" />
+            </g>
+
+            <g id="petalSpecks" fill="#9f3458" opacity="0.35">
+                <ellipse cx="-10" cy="-46" rx="1.7" ry="3.2" transform="rotate(-16 -10 -46)" />
+                <ellipse cx="4" cy="-58" rx="1.3" ry="2.6" transform="rotate(8 4 -58)" />
+                <ellipse cx="14" cy="-42" rx="1.9" ry="3.4" transform="rotate(18 14 -42)" />
+                <ellipse cx="-19" cy="-68" rx="1.2" ry="2.2" transform="rotate(-22 -19 -68)" />
+                <ellipse cx="24" cy="-64" rx="1.5" ry="2.8" transform="rotate(14 24 -64)" />
+                <ellipse cx="-6" cy="-78" rx="1.1" ry="2" transform="rotate(-8 -6 -78)" />
+                <ellipse cx="16" cy="-86" rx="1.2" ry="2.2" transform="rotate(12 16 -86)" />
+                <ellipse cx="-25" cy="-92" rx="1" ry="1.8" transform="rotate(-20 -25 -92)" />
+            </g>
+
+            <g id="dewDrops">
+                <ellipse class="dew" cx="-13" cy="-132" rx="5.5" ry="7.5" fill="url(#dewGrad)" opacity="0.85" />
+                <ellipse cx="-14.5" cy="-134" rx="1.8" ry="2.4" fill="#ffffff" opacity="0.85" />
+                <ellipse class="dew" cx="19" cy="-96" rx="3.6" ry="5.2" fill="url(#dewGrad)" opacity="0.7" />
+                <ellipse cx="18" cy="-97.5" rx="1.2" ry="1.7" fill="#ffffff" opacity="0.8" />
+            </g>
+
+            <g id="stamenShape">
+                <path d="M 0 0 C -2 -34 -12 -70 -42 -110" fill="none" stroke="url(#filamentGrad)"
+                    stroke-width="1.8" stroke-linecap="round" />
+                <ellipse cx="-44" cy="-114" rx="8.5" ry="3.8" transform="rotate(-36 -44 -114)" fill="#b96a2f" />
+                <ellipse cx="-44" cy="-114" rx="7" ry="2.7" transform="rotate(-36 -44 -114)" fill="#df9a48" />
+                <ellipse cx="-42" cy="-115" rx="2.6" ry="1.2" transform="rotate(-36 -42 -115)" fill="#f7dfa2" />
+            </g>
+
+            <g id="heart">
+                <path
+                    d="M 12 21.35 l -1.45 -1.32 C 5.4 15.36 2 12.28 2 8.5 C 2 5.42 4.42 3 7.5 3 c 1.74 0 3.41 0.81 4.5 2.09 C 13.09 3.81 14.76 3 16.5 3 C 19.58 3 22 5.42 22 8.5 c 0 3.78 -3.4 6.86 -8.55 11.54 L 12 21.35 Z"
+                    transform="translate(-12 -12)" />
+            </g>
+        </defs>
+
+        <!-- Atmosfera -->
+        <g id="atmosphere">
+            <circle class="halo" cx="500" cy="368" r="300" fill="url(#haloGrad)" />
+            <circle cx="500" cy="368" r="280" fill="none" stroke="#e7ca8b" stroke-opacity="0.12" stroke-width="0.8" />
+            <circle cx="500" cy="368" r="318" fill="none" stroke="#e7ca8b" stroke-opacity="0.1" stroke-width="0.8"
+                stroke-dasharray="1 13" />
+
+            <g>
+                <circle class="mote" cx="188" cy="214" r="1.6" style="--dur:7.2s;--delay:-1.4s;--op:.72" />
+                <circle class="mote" cx="276" cy="132" r="1.1" style="--dur:9.4s;--delay:-4.1s;--op:.42" />
+                <circle class="mote" cx="348" cy="248" r="1.3" style="--dur:8.1s;--delay:-2.6s;--op:.58" />
+                <circle class="mote" cx="148" cy="404" r="1.8" style="--dur:10.3s;--delay:-6.2s;--op:.5" />
+                <circle class="mote" cx="252" cy="530" r="1.2" style="--dur:7.8s;--delay:-3.3s;--op:.44" />
+                <circle class="mote" cx="172" cy="676" r="1.4" style="--dur:9.1s;--delay:-1.1s;--op:.5" />
+                <circle class="mote" cx="326" cy="760" r="1" style="--dur:8.6s;--delay:-5.4s;--op:.35" />
+                <circle class="mote" cx="742" cy="194" r="1.5" style="--dur:8.8s;--delay:-2.2s;--op:.66" />
+                <circle class="mote" cx="836" cy="312" r="1.2" style="--dur:10.6s;--delay:-6.8s;--op:.46" />
+                <circle class="mote" cx="774" cy="470" r="1.9" style="--dur:7.4s;--delay:-3.7s;--op:.55" />
+                <circle class="mote" cx="862" cy="596" r="1.1" style="--dur:9.8s;--delay:-1.9s;--op:.38" />
+                <circle class="mote" cx="712" cy="716" r="1.5" style="--dur:8.3s;--delay:-4.6s;--op:.6" />
+                <circle class="mote" cx="598" cy="826" r="1" style="--dur:10.1s;--delay:-2.8s;--op:.34" />
+                <circle class="mote" cx="420" cy="872" r="1.3" style="--dur:8.9s;--delay:-7.1s;--op:.48" />
+                <circle class="bokeh" cx="754" cy="352" r="3.6" style="--dur:12.4s;--delay:-5.2s;--op:.28" />
+                <circle class="bokeh" cx="238" cy="338" r="4.2" style="--dur:13.6s;--delay:-8.4s;--op:.22" />
+                <circle class="bokeh" cx="646" cy="764" r="3.2" style="--dur:11.8s;--delay:-3.4s;--op:.24" />
+            </g>
+
+            <g class="birthday">
+                <text class="birthday__kicker" x="500" y="64" text-anchor="middle">Feliz aniversário,</text>
+                <text class="birthday__name" x="500" y="126" text-anchor="middle">flor</text>
+                <path class="birthday__line" d="M 392 148 H 608" />
+            </g>
+
+            <g aria-hidden="true">
+                <g transform="translate(318 132) scale(1.05)">
+                    <use class="heart" href="#heart" style="--dur:8.4s;--delay:-1.2s;--drift:12px;--op:.62" />
+                </g>
+                <g transform="translate(682 142) scale(0.9)">
+                    <use class="heart heart--gold" href="#heart" style="--dur:9.8s;--delay:-4.3s;--drift:-10px;--op:.55" />
+                </g>
+                <g transform="translate(254 256) scale(1.2)">
+                    <use class="heart heart--white" href="#heart" style="--dur:10.6s;--delay:-7.1s;--drift:16px;--op:.45" />
+                </g>
+                <g transform="translate(748 268) scale(1)">
+                    <use class="heart" href="#heart" style="--dur:8.8s;--delay:-2.6s;--drift:-14px;--op:.58" />
+                </g>
+                <g transform="translate(166 388) scale(0.85)">
+                    <use class="heart heart--gold" href="#heart" style="--dur:11.2s;--delay:-5.4s;--drift:10px;--op:.42" />
+                </g>
+                <g transform="translate(836 410) scale(1.15)">
+                    <use class="heart" href="#heart" style="--dur:9.2s;--delay:-0.8s;--drift:-12px;--op:.6" />
+                </g>
+                <g transform="translate(300 548) scale(0.95)">
+                    <use class="heart heart--white" href="#heart" style="--dur:10.1s;--delay:-3.7s;--drift:14px;--op:.48" />
+                </g>
+                <g transform="translate(722 566) scale(1.08)">
+                    <use class="heart heart--gold" href="#heart" style="--dur:8.6s;--delay:-6.2s;--drift:-16px;--op:.52" />
+                </g>
+                <g transform="translate(214 668) scale(0.9)">
+                    <use class="heart" href="#heart" style="--dur:11.8s;--delay:-1.7s;--drift:12px;--op:.44" />
+                </g>
+                <g transform="translate(806 690) scale(1)">
+                    <use class="heart heart--white" href="#heart" style="--dur:9.6s;--delay:-4.9s;--drift:-12px;--op:.5" />
+                </g>
+                <g transform="translate(412 116) scale(0.7)">
+                    <use class="heart heart--gold" href="#heart" style="--dur:9.9s;--delay:-3.1s;--drift:8px;--op:.5" />
+                </g>
+                <g transform="translate(596 112) scale(0.75)">
+                    <use class="heart" href="#heart" style="--dur:10.8s;--delay:-6.6s;--drift:-8px;--op:.55" />
+                </g>
+                <g transform="translate(466 884) scale(0.85)">
+                    <use class="heart" href="#heart" style="--dur:12.4s;--delay:-2.2s;--drift:10px;--op:.4" />
+                </g>
+                <g transform="translate(548 846) scale(0.7)">
+                    <use class="heart heart--gold" href="#heart" style="--dur:11.4s;--delay:-5.8s;--drift:-8px;--op:.45" />
+                </g>
+                <g transform="translate(646 780) scale(0.8)">
+                    <use class="heart heart--white" href="#heart" style="--dur:10.3s;--delay:-7.4s;--drift:12px;--op:.38" />
+                </g>
+                <g transform="translate(360 760) scale(0.75)">
+                    <use class="heart" href="#heart" style="--dur:12.8s;--delay:-3.9s;--drift:-10px;--op:.4" />
+                </g>
+            </g>
+        </g>
+
+        <!-- Flor -->
+        <g id="flower">
+            <g id="sway">
+                <!-- Folhas -->
+                <g class="leaf" data-ox="506" data-oy="712" style="opacity:0">
+                    <path d="M 507 723 C 450 722 388 746 334 798 C 380 810 438 796 487 760 C 505 747 514 734 507 723 Z"
+                        fill="url(#leafGrad)" stroke="#6d9b5f" stroke-width="1.1" stroke-opacity="0.7"
+                        stroke-linejoin="round" />
+                    <g fill="none" stroke="#d9e8bf" stroke-width="0.8" stroke-linecap="round" opacity="0.35">
+                        <path d="M 504 727 C 464 748 414 774 354 795" />
+                        <path d="M 474 744 C 458 742 442 742 428 746" />
+                        <path d="M 448 759 C 432 758 416 760 402 765" />
+                        <path d="M 420 774 C 406 774 392 778 378 783" />
+                    </g>
+                </g>
+
+                <g class="leaf" data-ox="503" data-oy="600" style="opacity:0">
+                    <path d="M 503 600 C 562 592 630 606 702 646 C 664 676 596 676 538 648 C 516 638 505 620 503 600 Z"
+                        fill="url(#leafGrad2)" stroke="#6d9b5f" stroke-width="1.1" stroke-opacity="0.7"
+                        stroke-linejoin="round" />
+                    <g fill="none" stroke="#d9e8bf" stroke-width="0.8" stroke-linecap="round" opacity="0.35">
+                        <path d="M 506 604 C 552 612 614 628 692 646" />
+                        <path d="M 556 614 C 574 622 592 628 612 634" />
+                        <path d="M 598 626 C 616 634 634 640 654 644" />
+                        <path d="M 544 618 C 552 634 568 646 590 656" />
+                    </g>
+                </g>
+
+                <g class="leaf" data-ox="491" data-oy="878" style="opacity:0">
+                    <path d="M 491 878 C 536 865 582 871 622 894 C 586 914 540 912 504 898 C 493 893 488 885 491 878 Z"
+                        fill="url(#leafGrad)" stroke="#6d9b5f" stroke-width="1" stroke-opacity="0.7"
+                        stroke-linejoin="round" />
+                    <g fill="none" stroke="#d9e8bf" stroke-width="0.7" stroke-linecap="round" opacity="0.32">
+                        <path d="M 494 880 C 528 886 570 890 612 894" />
+                        <path d="M 524 886 C 538 890 552 892 568 894" />
+                    </g>
+                </g>
+
+                <!-- Caule -->
+                <path class="stem-highlight" d="M 500 952 C 470 835 530 720 500 592 C 489 545 495 470 500 372"
+                    transform="translate(1.4 0)" pathLength="1" fill="none" stroke="url(#stemLight)" stroke-width="1.3"
+                    stroke-linecap="round" />
+                <path class="stem-main" d="M 500 952 C 470 835 530 720 500 592 C 489 545 495 470 500 372" pathLength="1"
+                    fill="none" stroke="url(#stemGrad)" stroke-width="4" stroke-linecap="round" />
+
+                <!-- Cabeça da flor -->
+                <g id="head" transform="translate(500 368) rotate(-8)">
+                    <g id="breathe">
+                        <!-- Pétalas de trás -->
+                        <g class="petals petals-back">
+                            <g class="petal" data-angle="0" data-scale="1.04" data-delay="2.15"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalBack)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.7" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                            </g>
+
+                            <g class="petal" data-angle="120" data-scale="0.99" data-delay="2.28"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalBack)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.7" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                            </g>
+
+                            <g class="petal" data-angle="240" data-scale="1.02" data-delay="2.41"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalBack)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.7" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                            </g>
+                        </g>
+
+                        <!-- Pétalas da frente -->
+                        <g class="petals petals-front">
+                            <g class="petal" data-angle="60" data-scale="1" data-delay="2.55"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalFront)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.65" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                                <use href="#dewDrops" />
+                            </g>
+
+                            <g class="petal" data-angle="180" data-scale="0.97" data-delay="2.68"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalFront)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.65" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                            </g>
+
+                            <g class="petal" data-angle="300" data-scale="1.01" data-delay="2.81"
+                                transform="rotate(0) scale(0.13)" style="opacity:0">
+                                <use href="#petalShape" fill="url(#petalFront)" />
+                                <use href="#petalShape" fill="url(#petalThroat)" opacity="0.65" />
+                                <use href="#petalShape" fill="none" stroke="#8d3351" stroke-width="1.15" opacity="0.55" />
+                                <use href="#petalShape" fill="none" stroke="#fff8f2" stroke-width="0.65" opacity="0.3"
+                                    transform="scale(0.965)" />
+                                <use href="#petalVeins" />
+                                <use href="#petalSpecks" />
+                                <use href="#dewDrops" />
+                            </g>
+                        </g>
+
+                        <!-- Pistilo -->
+                        <g class="pistil" transform="scale(0.1)" style="opacity:0">
+                            <path d="M 0 0 C 2 -52 -3 -104 0 -150" fill="none" stroke="#b9d39b" stroke-width="2.1"
+                                stroke-linecap="round" />
+                            <path d="M 0 -150 C -4 -156 -7 -160 -10 -164" fill="none" stroke="#c6dba7"
+                                stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M 0 -150 C 0 -157 0 -163 0 -168" fill="none" stroke="#c6dba7" stroke-width="1.6"
+                                stroke-linecap="round" />
+                            <path d="M 0 -150 C 4 -156 7 -160 10 -164" fill="none" stroke="#c6dba7" stroke-width="1.6"
+                                stroke-linecap="round" />
+                            <circle cx="0" cy="-168" r="2.2" fill="#dce8b8" />
+                        </g>
+
+                        <!-- Estames -->
+                        <g class="stamens">
+                            <use class="stamen" href="#stamenShape" data-angle="-78" data-scale="1.02"
+                                data-delay="3.35" transform="rotate(-78) scale(0.1)" style="opacity:0" />
+                            <use class="stamen" href="#stamenShape" data-angle="-46" data-scale="0.94"
+                                data-delay="3.44" transform="rotate(-46) scale(0.1)" style="opacity:0" />
+                            <use class="stamen" href="#stamenShape" data-angle="-15" data-scale="1.08"
+                                data-delay="3.53" transform="rotate(-15) scale(0.1)" style="opacity:0" />
+                            <use class="stamen" href="#stamenShape" data-angle="15" data-scale="1"
+                                data-delay="3.62" transform="rotate(15) scale(0.1)" style="opacity:0" />
+                            <use class="stamen" href="#stamenShape" data-angle="46" data-scale="0.96"
+                                data-delay="3.71" transform="rotate(46) scale(0.1)" style="opacity:0" />
+                            <use class="stamen" href="#stamenShape" data-angle="78" data-scale="1.05"
+                                data-delay="3.8" transform="rotate(78) scale(0.1)" style="opacity:0" />
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+    </svg>
+
+    <div class="caption">
+        <span class="caption__rule"></span>
+        <span class="caption__title">Lírio</span>
+        <span class="caption__sub">Arraste para girar</span>
+    </div>
+
+    <div class="controls">
+        <button id="replay" type="button" aria-label="Reiniciar a animação">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7" />
+                <path d="M3 4v5h5" />
+            </svg>
+            Reiniciar
+        </button>
+    </div>
+
+    <script>
+        (() => {
+            const petals = Array.from(document.querySelectorAll(".petal"));
+            const stamens = Array.from(document.querySelectorAll(".stamen"));
+            const leaves = Array.from(document.querySelectorAll(".leaf"));
+            const stemMain = document.querySelector(".stem-main");
+            const stemHighlight = document.querySelector(".stem-highlight");
+            const pistil = document.querySelector(".pistil");
+            const sway = document.getElementById("sway");
+            const breathe = document.getElementById("breathe");
+            const head = document.getElementById("head");
+            const scene = document.getElementById("scene");
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+            let startTime = performance.now();
+            let dragRotation = 0;
+            let spinVelocity = 0;
+            let dragging = false;
+            let lastPointerX = 0;
+            let lastPointerTime = 0;
+
+            const clamp01 = (v) => Math.max(0, Math.min(1, v));
+            const smoothstep = (a, b, x) => {
+                const t = clamp01((x - a) / (b - a));
+                return t * t * (3 - 2 * t);
+            };
+            const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+            function setStem(progress) {
+                const offset = 1 - progress;
+                stemMain.style.strokeDashoffset = offset;
+                stemHighlight.style.strokeDashoffset = offset;
+            }
+
+            function frame(now) {
+                const t = reduceMotion ? 99 : (now - startTime) / 1000;
+
+                setStem(smoothstep(0.1, 2.5, t));
+
+                leaves.forEach((leaf, i) => {
+                    const ox = Number(leaf.dataset.ox);
+                    const oy = Number(leaf.dataset.oy);
+                    const p = easeOutCubic(clamp01((t - (0.8 + i * 0.25)) / 2.2));
+                    const scale = 0.05 + 0.95 * p;
+                    leaf.setAttribute(
+                        "transform",
+                        `translate(${ox} ${oy}) scale(${scale}) translate(${-ox} ${-oy})`
+                    );
+                    leaf.style.opacity = p;
+                });
+
+                const petalFade = smoothstep(1.7, 2.6, t);
+
+                petals.forEach((petal) => {
+                    const angle = Number(petal.dataset.angle);
+                    const baseScale = Number(petal.dataset.scale);
+                    const delay = Number(petal.dataset.delay);
+                    const open = easeOutCubic(clamp01((t - delay) / 3.4));
+                    const breatheScale = 1 + Math.sin(t * 0.85) * 0.012;
+                    const tremble = reduceMotion ? 0 : Math.sin(t * 0.9 + angle * 0.035) * 0.35 * open;
+                    const scale = (0.13 + 0.87 * open) * baseScale * breatheScale;
+
+                    petal.setAttribute("transform", `rotate(${angle * open + tremble}) scale(${scale})`);
+                    petal.style.opacity = petalFade * (0.35 + 0.65 * open);
+                });
+
+                stamens.forEach((stamen, i) => {
+                    const angle = Number(stamen.dataset.angle);
+                    const baseScale = Number(stamen.dataset.scale);
+                    const delay = Number(stamen.dataset.delay);
+                    const p = easeOutCubic(clamp01((t - delay) / 2.2));
+                    const swayAngle = reduceMotion ? 0 : Math.sin(t * 0.8 + i * 1.1) * 0.8 * p;
+
+                    stamen.setAttribute(
+                        "transform",
+                        `rotate(${angle + swayAngle}) scale(${baseScale * (0.12 + 0.88 * p)})`
+                    );
+                    stamen.style.opacity = p;
+                });
+
+                const pistilProgress = easeOutCubic(clamp01((t - 3.5) / 2));
+                pistil.setAttribute("transform", `scale(${0.12 + 0.88 * pistilProgress})`);
+                pistil.style.opacity = pistilProgress;
+
+                // Giro da flor com arrasto + inércia
+                if (!dragging) {
+                    dragRotation += spinVelocity;
+                    spinVelocity *= 0.94;
+                    if (Math.abs(spinVelocity) < 0.002) spinVelocity = 0;
+                }
+                const headWobble = reduceMotion ? 0 : Math.sin(t * 0.6) * 0.5;
+                head.setAttribute("transform", `translate(500 368) rotate(${-8 + dragRotation + headWobble})`);
+
+                if (reduceMotion) {
+                    sway.setAttribute("transform", "rotate(0 500 950)");
+                    breathe.setAttribute("transform", "scale(1)");
+                } else {
+                    const swayAngle = Math.sin(t * 0.42) * 1.15 + Math.sin(t * 0.97) * 0.22;
+                    sway.setAttribute("transform", `rotate(${swayAngle} 500 950)`);
+                    breathe.setAttribute("transform", `scale(${1 + Math.sin(t * 0.75) * 0.012})`);
+                }
+
+                requestAnimationFrame(frame);
+            }
+
+            function onPointerDown(event) {
+                if (event.button !== undefined && event.button !== 0) return;
+                dragging = true;
+                lastPointerX = event.clientX;
+                lastPointerTime = performance.now();
+                spinVelocity = 0;
+                scene.classList.add("is-dragging");
+                if (scene.setPointerCapture) scene.setPointerCapture(event.pointerId);
+                event.preventDefault();
+            }
+
+            function onPointerMove(event) {
+                if (!dragging) return;
+                const now = performance.now();
+                const dx = event.clientX - lastPointerX;
+                const dt = Math.max(8, now - lastPointerTime);
+                lastPointerX = event.clientX;
+                lastPointerTime = now;
+                const delta = dx * 0.55;
+                dragRotation += delta;
+                spinVelocity = delta * (16 / dt);
+                event.preventDefault();
+            }
+
+            function endDrag(event) {
+                if (!dragging) return;
+                dragging = false;
+                scene.classList.remove("is-dragging");
+                if (performance.now() - lastPointerTime > 90) spinVelocity = 0;
+                if (event && event.pointerId !== undefined && scene.releasePointerCapture) {
+                    try {
+                        scene.releasePointerCapture(event.pointerId);
+                    } catch (error) {
+                        // O ponteiro já pode ter sido liberado.
+                    }
+                }
+            }
+
+            scene.addEventListener("pointerdown", onPointerDown);
+            window.addEventListener("pointermove", onPointerMove, { passive: false });
+            window.addEventListener("pointerup", endDrag);
+            window.addEventListener("pointercancel", endDrag);
+            scene.addEventListener("lostpointercapture", endDrag);
+
+            document.getElementById("replay").addEventListener("click", () => {
+                startTime = performance.now();
+            });
+
+            requestAnimationFrame(frame);
+        })();
+    </script>
+</body>
+
+</html>
